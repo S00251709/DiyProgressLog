@@ -8,6 +8,7 @@ import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,11 +23,27 @@ data class ProjectListState(
     val error: String? = null
 )
 
-data class ProjectSaveState(
-    val isSaving: Boolean = false,
-    val saved: Boolean = false,
+data class ProjectDetailsState(
+    val project: ProjectEntity? = null,
+    val isLoading: Boolean = true,
     val error: String? = null
 )
+
+data class ProjectFields(
+    val title: String,
+    val currentStage: String,
+    val nextAction: String,
+    val followUpDate: String
+)
+
+data class ProjectActionState(
+    val isRunning: Boolean = false,
+    val succeeded: Boolean = false,
+    val error: String? = null
+) {
+    val isLocked: Boolean
+        get() = isRunning || succeeded
+}
 
 class ProjectViewModel(private val dao: ProjectDao) : ViewModel() {
     val listState = dao.observeAll()
@@ -40,50 +57,99 @@ class ProjectViewModel(private val dao: ProjectDao) : ViewModel() {
             initialValue = ProjectListState()
         )
 
-    private val _saveState = MutableStateFlow(ProjectSaveState())
+    private val _saveState = MutableStateFlow(ProjectActionState())
     val saveState = _saveState.asStateFlow()
 
+    private val _deleteState = MutableStateFlow(ProjectActionState())
+    val deleteState = _deleteState.asStateFlow()
+
+    fun observeProject(id: Long): Flow<ProjectDetailsState> =
+        dao.observeById(id)
+            .map { project -> ProjectDetailsState(project = project, isLoading = false) }
+            .catch {
+                emit(ProjectDetailsState(isLoading = false, error = "Could not load this project."))
+            }
+
     fun resetSaveState() {
-        _saveState.value = ProjectSaveState()
+        _saveState.value = ProjectActionState()
     }
 
-    fun addProject(title: String, stage: String, nextAction: String, followUpDate: String) {
-        if (_saveState.value.isSaving || _saveState.value.saved) return
+    fun resetDeleteState() {
+        _deleteState.value = ProjectActionState()
+    }
 
-        if (title.isBlank() || stage.isBlank() || nextAction.isBlank()) {
-            _saveState.value = ProjectSaveState(error = "Enter a title, stage and next action.")
+    fun saveProject(id: Long?, fields: ProjectFields) {
+        if (_saveState.value.isLocked) return
+
+        val title = fields.title.trim()
+        val stage = fields.currentStage.trim()
+        val nextAction = fields.nextAction.trim()
+
+        if (title.isEmpty() || stage.isEmpty() || nextAction.isEmpty()) {
+            _saveState.value = ProjectActionState(error = "Enter a title, stage and next action.")
             return
         }
 
-        val date = followUpDate.trim()
+        val date = fields.followUpDate.trim()
         if (date.isNotEmpty() && !isValidDate(date)) {
-            _saveState.value = ProjectSaveState(error = "Enter a valid date in YYYY-MM-DD format.")
+            _saveState.value = ProjectActionState(error = "Enter a valid date in YYYY-MM-DD format.")
             return
         }
 
-        _saveState.value = ProjectSaveState(isSaving = true)
-        viewModelScope.launch {
-            try {
+        val followUpDate = date.ifEmpty { null }
+
+        writeProject(_saveState, "Could not save the project. Try again.") {
+            if (id == null) {
                 dao.insert(
                     ProjectEntity(
-                        title = title.trim(),
-                        currentStage = stage.trim(),
-                        nextAction = nextAction.trim(),
-                        followUpDate = date.ifEmpty { null }
+                        title = title,
+                        currentStage = stage,
+                        nextAction = nextAction,
+                        followUpDate = followUpDate
                     )
                 )
-                _saveState.value = ProjectSaveState(saved = true)
+                true
+            } else {
+                dao.updateDetails(id, title, stage, nextAction, followUpDate) == 1
+            }
+        }
+    }
+
+    fun deleteProject(id: Long) {
+        writeProject(_deleteState, "Could not delete the project. Try again.") {
+            dao.deleteById(id) == 1
+        }
+    }
+
+    private fun writeProject(
+        state: MutableStateFlow<ProjectActionState>,
+        failureMessage: String,
+        operation: suspend () -> Boolean
+    ) {
+        if (state.value.isLocked) return
+
+        state.value = ProjectActionState(isRunning = true)
+        viewModelScope.launch {
+            try {
+                state.value = if (operation()) {
+                    ProjectActionState(succeeded = true)
+                } else {
+                    ProjectActionState(error = "This project no longer exists.")
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                _saveState.value = ProjectSaveState(error = "Could not save the project. Try again.")
+                state.value = ProjectActionState(error = failureMessage)
             }
         }
     }
 
     private fun isValidDate(value: String): Boolean {
         if (!value.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return false
-        val format = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { isLenient = false }
+
+        val format = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply {
+            isLenient = false
+        }
         return format.parse(value, ParsePosition(0)) != null
     }
 }

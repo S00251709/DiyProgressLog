@@ -12,4 +12,28 @@ interface ProjectDao {
 
     @Query("SELECT * FROM ProjectEntity ORDER BY title ASC")
     fun observeAll(): Flow<List<ProjectEntity>>
+
+    @Query("SELECT * FROM ProjectEntity WHERE id = :id")
+    fun observeById(id: Long): Flow<ProjectEntity?>
+
+    @Query(
+        """
+            UPDATE ProjectEntity
+            SET title = :title,
+                currentStage = :currentStage,
+                nextAction = :nextAction,
+                followUpDate = :followUpDate
+            WHERE id = :id
+        """
+    )
+    suspend fun updateDetails(
+        id: Long,
+        title: String,
+        currentStage: String,
+        nextAction: String,
+        followUpDate: String?
+    ): Int
+
+    @Query("DELETE FROM ProjectEntity WHERE id = :id")
+    suspend fun deleteById(id: Long): Int
 }
