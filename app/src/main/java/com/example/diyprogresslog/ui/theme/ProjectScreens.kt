@@ -33,6 +33,7 @@ import com.example.diyprogresslog.data.ProjectEntity
 fun ProjectListScreen(
     state: ProjectListState,
     onAdd: () -> Unit,
+    onFollowUps: () -> Unit,
     onOpen: (Long) -> Unit
 ) {
     LazyColumn(
@@ -41,6 +42,7 @@ fun ProjectListScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Text("Project List", style = MaterialTheme.typography.headlineSmall) }
+        item { TextButton(onClick = onFollowUps) { Text("Follow-Ups")} }
         item { Button(onClick = onAdd) { Text("Add project") } }
 
         when {

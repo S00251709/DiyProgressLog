@@ -32,6 +32,9 @@ class ProjectRepository(context: Context, private val database: ProjectDatabase)
         followUpDate: String?
     ): Int = dao.updateDetails(id, title, currentStage, nextAction, followUpDate)
 
+    suspend fun completeFollowUp(id: Long, expectedDate: String): Int =
+        dao.completeFollowUp(id, expectedDate)
+
     suspend fun deleteProject(id: Long): Boolean {
         currentCoroutineContext().ensureActive()
 

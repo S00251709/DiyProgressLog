@@ -40,6 +40,9 @@ interface ProjectDao {
     @Query("UPDATE ProjectEntity SET photoPath = :photoPath WHERE id = :id")
     suspend fun updatePhotoPath(id: Long, photoPath: String): Int
 
+    @Query("UPDATE ProjectEntity SET followUpDate = NULL WHERE id = :id AND followUpDate = :expectedDate")
+    suspend fun completeFollowUp(id: Long, expectedDate: String): Int
+
     @Query("DELETE FROM ProjectEntity WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 }

@@ -65,10 +65,36 @@ private fun ProjectApp(model: ProjectViewModel) {
                         model.resetSaveState()
                         navController.navigate("project-form/0") { launchSingleTop = true }
                     },
+                    onFollowUps = {
+                        model.resetFollowUpState()
+                        navController.navigate("follow-ups") { launchSingleTop = true }
+                    },
                     onOpen = { id ->
                         model.resetDeleteState()
                         navController.navigate("project/$id") { launchSingleTop = true }
                     }
+                )
+            }
+
+            composable("follow-ups") {
+                val state by model.listState.collectAsStateWithLifecycle()
+                val action by model.followUpState.collectAsStateWithLifecycle()
+
+                LaunchedEffect(action.succeeded) {
+                    if (action.succeeded) model.resetFollowUpState()
+                }
+
+                BackHandler(enabled = action.isRunning) { }
+
+                FollowUpsScreen(
+                    state = state,
+                    action = action,
+                    onBack = goBack,
+                    onReschedule = { id ->
+                        model.resetSaveState()
+                        navController.navigate("project-form/$id") { launchSingleTop = true }
+                    },
+                    onComplete = model::completeFollowUp
                 )
             }
 

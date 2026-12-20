@@ -67,6 +67,9 @@ class ProjectViewModel(private val repository: ProjectRepository) : ViewModel() 
     private val _photoState = MutableStateFlow(ProjectActionState())
     val photoState = _photoState.asStateFlow()
 
+    private val _followUpState = MutableStateFlow(ProjectActionState())
+    val followUpState = _followUpState.asStateFlow()
+
     fun observeProject(id: Long): Flow<ProjectDetailsState> =
         repository.observeById(id)
             .map { project -> ProjectDetailsState(project = project, isLoading = false) }
@@ -136,9 +139,24 @@ class ProjectViewModel(private val repository: ProjectRepository) : ViewModel() 
         }
     }
 
+    fun resetFollowUpState() {
+        _followUpState.value = ProjectActionState()
+    }
+
+    fun completeFollowUp(id: Long, expectedDate: String) {
+        writeProject(
+            state = _followUpState,
+            failureMessage = "Could not complete the follow-up. Try again.",
+            missingMessage = "This follow-up has already changed or been completed."
+        ) {
+            repository.completeFollowUp(id, expectedDate) == 1
+        }
+    }
+
     private fun writeProject(
         state: MutableStateFlow<ProjectActionState>,
         failureMessage: String,
+        missingMessage: String = "This project no longer exists",
         operation: suspend () -> Boolean
     ) {
         if (state.value.isLocked) return
@@ -149,7 +167,7 @@ class ProjectViewModel(private val repository: ProjectRepository) : ViewModel() 
                 state.value = if (operation()) {
                     ProjectActionState(succeeded = true)
                 } else {
-                    ProjectActionState(error = "This project no longer exists.")
+                    ProjectActionState(error = missingMessage)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
