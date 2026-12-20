@@ -44,6 +44,7 @@ fun FollowUpsScreen(
                     Text("Back to projects")
                 }
                 Text("Follow-Ups", style = MaterialTheme.typography.headlineSmall)
+                FollowUpCheck()
             }
         }
 
@@ -63,6 +64,13 @@ fun FollowUpsScreen(
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(project.title, style = MaterialTheme.typography.titleMedium)
                         Text("Follow up on $date")
+                        if (project.isFollowUpDue) {
+                            Text(
+                                "Due",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                         Text(project.nextAction)
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -4,10 +4,20 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+private val migration1To2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE ProjectEntity ADD COLUMN isFollowUpDue INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
 
 @Database(
     entities = [ProjectEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class ProjectDatabase : RoomDatabase() {
@@ -22,9 +32,10 @@ abstract class ProjectDatabase : RoomDatabase() {
                 context.applicationContext,
                 ProjectDatabase::class.java,
                 "diy_progress_log.db"
-            ).build().also {database ->
-                instance = database
-            }
+            )
+                .addMigrations(migration1To2)
+                .build()
+                .also { database -> instance = database }
         }
     }
 }

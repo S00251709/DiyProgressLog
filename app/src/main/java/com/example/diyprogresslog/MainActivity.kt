@@ -25,6 +25,7 @@ import com.example.diyprogresslog.data.ProjectDatabase
 import com.example.diyprogresslog.data.ProjectEntity
 import com.example.diyprogresslog.ui.theme.DIYProgressLogTheme
 import com.example.diyprogresslog.data.ProjectRepository
+import androidx.compose.ui.platform.LocalContext
 
 class MainActivity : ComponentActivity() {
     private val projectViewModelFactory = viewModelFactory {
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        FollowUpWork.schedulePeriodic(applicationContext)
         setContent {
             DIYProgressLogTheme {
                 val model = viewModel<ProjectViewModel>(factory = projectViewModelFactory)
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ProjectApp(model: ProjectViewModel) {
     val navController = rememberNavController()
+    val context = LocalContext.current.applicationContext
     val goBack: () -> Unit = { navController.popBackStack() }
 
     Scaffold { padding ->
@@ -67,6 +70,7 @@ private fun ProjectApp(model: ProjectViewModel) {
                     },
                     onFollowUps = {
                         model.resetFollowUpState()
+                        FollowUpWork.refreshSoon(context)
                         navController.navigate("follow-ups") { launchSingleTop = true }
                     },
                     onOpen = { id ->
@@ -144,6 +148,7 @@ private fun ProjectApp(model: ProjectViewModel) {
 
                 LaunchedEffect(state.succeeded) {
                     if (state.succeeded) {
+                        FollowUpWork.refreshSoon(context)
                         if (navController.currentBackStackEntry?.id == entry.id) goBack()
                         model.resetPhotoState()
                     }
