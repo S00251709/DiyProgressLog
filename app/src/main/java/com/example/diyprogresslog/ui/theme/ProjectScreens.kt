@@ -70,6 +70,7 @@ fun ProjectDetailsScreen(
     deleteError: String?,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onCamera: () -> Unit,
     onDelete: () -> Unit
 ) {
     var showDeleteConfirmation by rememberSaveable(project.id) { mutableStateOf(false) }
@@ -86,6 +87,16 @@ fun ProjectDetailsScreen(
         ProjectDetailField("Current stage", project.currentStage)
         ProjectDetailField("Next action", project.nextAction)
         ProjectDetailField("Follow-up date", project.followUpDate ?: "None scheduled")
+        val photoPath = project.photoPath
+        if (photoPath == null) {
+            Text("No progress photo yet.")
+        } else {
+            ProjectPhoto(photoPath)
+        }
+
+        Button(onClick = onCamera) {
+            Text(if (photoPath == null) "Take progress photo" else "Replace progress photo")
+        }
         deleteError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

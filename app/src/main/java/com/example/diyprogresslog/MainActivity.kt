@@ -24,12 +24,13 @@ import androidx.navigation.navArgument
 import com.example.diyprogresslog.data.ProjectDatabase
 import com.example.diyprogresslog.data.ProjectEntity
 import com.example.diyprogresslog.ui.theme.DIYProgressLogTheme
+import com.example.diyprogresslog.data.ProjectRepository
 
 class MainActivity : ComponentActivity() {
     private val projectViewModelFactory = viewModelFactory {
         initializer {
-            val dao = ProjectDatabase.getInstance(applicationContext).projectDao()
-            ProjectViewModel(dao)
+            val database = ProjectDatabase.getInstance(applicationContext)
+            ProjectViewModel(ProjectRepository(applicationContext, database))
         }
     }
 
@@ -98,9 +99,36 @@ private fun ProjectApp(model: ProjectViewModel) {
                                 model.resetSaveState()
                                 navController.navigate("project-form/$id") { launchSingleTop = true }
                             },
+                            onCamera = {
+                                model.resetPhotoState()
+                                navController.navigate("camera/$id") { launchSingleTop = true }
+                            },
                             onDelete = { model.deleteProject(id) }
                         )
                     }
+                }
+            }
+
+            composable(
+                route = "camera/{projectId}",
+                arguments = listOf(navArgument("projectId") { type = NavType.LongType })
+            ) { entry ->
+                val id = requireNotNull(entry.arguments).getLong("projectId")
+                val state by model.photoState.collectAsStateWithLifecycle()
+
+                LaunchedEffect(state.succeeded) {
+                    if (state.succeeded) {
+                        if (navController.currentBackStackEntry?.id == entry.id) goBack()
+                        model.resetPhotoState()
+                    }
+                }
+
+                ProjectContent(model, id, goBack) {
+                    ProgressCameraScreen(
+                        state = state,
+                        onCapture = { capture -> model.takePhoto(id, capture) },
+                        onBack = goBack
+                    )
                 }
             }
 

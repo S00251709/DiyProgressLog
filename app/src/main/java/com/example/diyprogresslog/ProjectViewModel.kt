@@ -2,7 +2,8 @@ package com.example.diyprogresslog
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.diyprogresslog.data.ProjectDao
+import com.example.diyprogresslog.data.ProjectRepository
+import java.io.File
 import com.example.diyprogresslog.data.ProjectEntity
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
@@ -45,8 +46,8 @@ data class ProjectActionState(
         get() = isRunning || succeeded
 }
 
-class ProjectViewModel(private val dao: ProjectDao) : ViewModel() {
-    val listState = dao.observeAll()
+class ProjectViewModel(private val repository: ProjectRepository) : ViewModel() {
+    val listState = repository.observeAll()
         .map { projects -> ProjectListState(projects = projects, isLoading = false) }
         .catch {
             emit(ProjectListState(isLoading = false, error = "Could not load projects."))
@@ -63,8 +64,11 @@ class ProjectViewModel(private val dao: ProjectDao) : ViewModel() {
     private val _deleteState = MutableStateFlow(ProjectActionState())
     val deleteState = _deleteState.asStateFlow()
 
+    private val _photoState = MutableStateFlow(ProjectActionState())
+    val photoState = _photoState.asStateFlow()
+
     fun observeProject(id: Long): Flow<ProjectDetailsState> =
-        dao.observeById(id)
+        repository.observeById(id)
             .map { project -> ProjectDetailsState(project = project, isLoading = false) }
             .catch {
                 emit(ProjectDetailsState(isLoading = false, error = "Could not load this project."))
@@ -100,7 +104,7 @@ class ProjectViewModel(private val dao: ProjectDao) : ViewModel() {
 
         writeProject(_saveState, "Could not save the project. Try again.") {
             if (id == null) {
-                dao.insert(
+                repository.insert(
                     ProjectEntity(
                         title = title,
                         currentStage = stage,
@@ -110,14 +114,25 @@ class ProjectViewModel(private val dao: ProjectDao) : ViewModel() {
                 )
                 true
             } else {
-                dao.updateDetails(id, title, stage, nextAction, followUpDate) == 1
+                repository.updateDetails(id, title, stage, nextAction, followUpDate) == 1
             }
         }
     }
 
     fun deleteProject(id: Long) {
         writeProject(_deleteState, "Could not delete the project. Try again.") {
-            dao.deleteById(id) == 1
+            repository.deleteProject(id)
+        }
+    }
+
+
+    fun resetPhotoState() {
+        _photoState.value = ProjectActionState()
+    }
+
+    fun takePhoto(id: Long, capture: suspend (File) -> Unit) {
+        writeProject(_photoState, "Could not capture or save the photo. Try again.") {
+            repository.takeProjectPhoto(id, capture)
         }
     }
 
