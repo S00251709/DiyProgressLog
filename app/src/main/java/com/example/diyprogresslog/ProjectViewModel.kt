@@ -5,9 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.diyprogresslog.data.ProjectRepository
 import java.io.File
 import com.example.diyprogresslog.data.ProjectEntity
-import java.text.ParsePosition
-import java.text.SimpleDateFormat
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,7 +95,7 @@ class ProjectViewModel(private val repository: ProjectRepository) : ViewModel() 
         }
 
         val date = fields.followUpDate.trim()
-        if (date.isNotEmpty() && !isValidDate(date)) {
+        if (!isValidFollowUpDate(date)) {
             _saveState.value = ProjectActionState(error = "Enter a valid date in YYYY-MM-DD format.")
             return
         }
@@ -177,12 +174,5 @@ class ProjectViewModel(private val repository: ProjectRepository) : ViewModel() 
         }
     }
 
-    private fun isValidDate(value: String): Boolean {
-        if (!value.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return false
 
-        val format = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply {
-            isLenient = false
-        }
-        return format.parse(value, ParsePosition(0)) != null
-    }
 }
